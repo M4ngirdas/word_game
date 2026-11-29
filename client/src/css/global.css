@@ -1,6 +1,19 @@
 @import "tailwindcss";
 
+@theme {
+    --font-display: "Press Start 2P", sans-serif;
+    --color-blue: #1C2DAE;
+    --color-pink: #EB98BB;
+    --color-vanilla: #F1ECD8;
+    --color-gold: #FFC547;
+    --color-red: #DC3423;
+}
+
 @layer base {
+
+    body {
+        @apply font-display;
+    }
 
     button,
     a {
