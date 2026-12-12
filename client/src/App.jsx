@@ -2,41 +2,34 @@
 import { useState, useRef, useEffect } from "react"
 import toast, { Toaster } from "react-hot-toast"
 import useSound from "use-sound"
-import axios from "axios"
 
 import inputsData from "./data/inputs.json"
 import keyboardData from "./data/keyboard.json"
 import wordsData from "an-array-of-english-words"
 
 import winSfx from "./assets/audio/win.mp3"
+import loseSfx from "./assets/audio/lose.mp3"
 
 export default function App() {
 
     const [playWinSfx] = useSound(winSfx, { volume: 0.1 })
-
-    const [isLoading, setIsLoading] = useState(true)
+    const [playLoseSfx] = useSound(loseSfx, { volume: 0.1 })
     const [board, setBoard] = useState(inputsData)
+    const [keyboard, setKeyboard] = useState(keyboardData)
     const [words, setWords] = useState(wordsData.filter(word => word.length === 5))
     const [currentInput, setCurrentInput] = useState(null)
     const [currentRow, setCurrentRow] = useState(1)
     const [currentWord, setCurrentWord] = useState(words[Math.floor(Math.random() * words.length)])
     const [isGameOver, setIsGameOver] = useState(false)
+    const [guess, setGuess] = useState(null)
 
     const inputRefs = useRef([])
 
     const isTouchScreen = window.matchMedia("(pointer: coarse)").matches
 
     useEffect(() => {
-        setTimeout(() => {
-            setIsLoading(false)
-        }, 200)
+        inputRefs.current[1]?.focus()
     }, [])
-
-    useEffect(() => {
-        if (!isLoading) {
-            inputRefs.current[1]?.focus()
-        }
-    }, [isLoading])
 
     useEffect(() => {
         if (currentRow === 2) inputRefs.current[6]?.focus()
@@ -45,13 +38,13 @@ export default function App() {
         if (currentRow === 5) inputRefs.current[21]?.focus()
     }, [currentRow])
 
-
     useEffect(() => {
         if (board[4].submitted) {
             setIsGameOver(true)
         }
-        if (board[4].submitted && isGameOver) {
+        if (board[4].submitted && isGameOver && guess !== currentWord) {
             toast(`the word was: ${currentWord}`)
+            playLoseSfx()
         }
     }, [board.map(boardObject => boardObject.submitted)])
 
@@ -71,9 +64,12 @@ export default function App() {
 
         const guess = [firstInput, secondInput, thirdInput, fourthInput, fifthInput].join("").toLowerCase()
 
+        setGuess(guess)
+
         if (isGameOver) window.location.reload()
 
         if (guess === currentWord) {
+            setBoard(prev => prev.map((boardObject, index) => index + 1 === currentRow ? { ...boardObject, submitted: true } : boardObject))
             toast.success("congratulations! you guessed the word")
             playWinSfx()
             setIsGameOver(true)
@@ -105,6 +101,8 @@ export default function App() {
 
         setBoard(prev => prev.map((boardObject, index) => index + 1 === currentRow ? { ...boardObject, submitted: true } : boardObject))
 
+        board.map(boardObject => boardObject.inputs.map((input, index) => setKeyboard(prev => prev.map(row => row.map(key => guess.includes(key.letter) && key.letter === input.value ? { ...key, status: input.status } : key)))))
+
         if (board.map(boardObject => boardObject.inputs[0][4]?.value.length === 1) && currentRow === 1) setCurrentRow(2)
         if (board.map(boardObject => boardObject.inputs[1][4]?.value.length === 1) && currentRow === 2) setCurrentRow(3)
         if (board.map(boardObject => boardObject.inputs[2][4]?.value.length === 1) && currentRow === 3) setCurrentRow(4)
@@ -129,6 +127,7 @@ export default function App() {
 
     function handleKeyboard(letter) {
         if (letter !== "delete") {
+            if (currentInput?.value.length === 1) return
             inputRefs.current[currentInput?.id + 1]?.focus()
             setBoard(prev => prev.map(boardObject => ({ ...boardObject, inputs: boardObject.inputs.map((input, index) => currentInput?.id === input.id ? { ...input, value: letter, status: letter !== currentWord.slice(index, index + 1) && currentWord.includes(letter) ? "wrongSpot" : letter === currentWord.slice(index, index + 1) ? "correct" : "noMatch" } : input) })))
         }
@@ -155,6 +154,10 @@ export default function App() {
         })))
     }
 
+    function handleSpace(ev) {
+        if (ev.key === " ") ev.preventDefault()
+    }
+
     const inputElements = board.map((row, rowIndex) => (
         <div key={rowIndex} className="flex gap-3">
             {row.inputs.map(input => (
@@ -165,38 +168,32 @@ export default function App() {
                     inputMode="none"
                     name={`${input.name}Input`}
                     onFocus={() => handleFocus(input.id)}
-                    onKeyDown={ev => handleDelete(ev)}
+                    onKeyDown={ev => { handleDelete(ev); handleSpace(ev) }}
                     onChange={ev => handleType(ev, input.id)}
                     value={input.value}
                     ref={el => inputRefs.current[input.id] = el}
                     maxLength={1}
                     disabled={isGameOver ? true : currentRow !== rowIndex + 1}
-                    className={`${input.status === "correct" && row.submitted ? "bg-green-500" : ""} ${input.status === "wrongSpot" && row.submitted ? "bg-yellow-500" : ""} ${input.status === "noMatch" && row.submitted ? "bg-zinc-500" : ""} outline-none pointer-events-none border-2 border-pink caret-transparent uppercase w-12 md:w-15 h-12 md:h-15 text-3xl text-center text-white`}
+                    className={`${input.status === "correct" && row.submitted ? "bg-green-500" : ""} ${input.status === "wrongSpot" && row.submitted ? "bg-yellow-500" : ""} ${input.status === "noMatch" && row.submitted ? "bg-zinc-500" : ""} outline-none opacity-300 transition-all duration-300 pointer-events-none border-2 border-pink caret-transparent uppercase w-12 md:w-15 h-12 md:h-15 text-xl md:text-3xl text-center text-white`}
                 />
             ))}
         </div>
     ))
 
-    const keyboardElements = keyboardData.map((row, rowIndex) => (
+    const keyboardElements = keyboard.map((row, rowIndex) => (
         <div key={rowIndex} onClick={ev => ev.stopPropagation()} className="flex md:justify-center gap-2 md:gap-4 w-full">
-            {row.map((letter, index) => (
-                <div key={index} className="w-full md:w-fit border-b-5 border-yellow-800">
-                    <button onClick={() => handleKeyboard(letter)} key={index} type="button" className={`${letter === "delete" ? "w-full h-full px-1 md:px-2" : "w-full py-3 md:w-10 md:p-2"} active:translate-y-1 text-xs md:text-xl uppercase  bg-gold`}>{letter}</button>
+            {row.map((key, index) => (
+                <div key={index} className={`${key.status === "" ? "border-sky-700" : key.status === "correct" ? "border-green-600" : key.status === "wrongSpot" ? "border-yellow-600" : key.letter !== "delete" ? "border-zinc-600" : "border-blue-600"} w-full md:w-fit border-b-5`}>
+                    <button onClick={() => handleKeyboard(key.letter)} key={index} type="button" className={`${key.status === "correct" ? "bg-green-500" : ""} ${key.status === "wrongSpot" ? "bg-gold" : ""} ${key.status === "noMatch" ? "bg-zinc-500" : ""} ${key.status === "" || key.letter === "delete" ? "bg-sky-600" : ""} ${key.letter === "delete" ? "w-full h-full px-1 md:px-2" : "w-full py-3 md:w-10 md:p-2"} shadow-xl active:translate-y-1 transition-transform duration-50 text-xs md:text-xl uppercase text-white`}>{key.letter}</button>
                 </div>
             ))}
         </div>
     ))
 
-    if (isLoading) {
-        return (
-            <h1 className="flex justify-center items-center h-screen text-5xl">Loading...</h1>
-        )
-    }
-
     return (
         <>
-            <main onClick={() => inputRefs.current[currentInput?.id]?.focus()} className="flex flex-col items-center justify-center min-h-dvh py-2 overflow-y-auto">
-                <div className="flex justify-center w-full max-w-180 py-6 px-2 bg-blue border-10 border-red text-white">
+            <main onClick={() => inputRefs.current[currentInput?.id]?.focus()} className="flex flex-col items-center justify-center min-h-dvh py-2 overflow-y-auto bg-vanilla">
+                <div className="flex justify-center w-full max-w-180 py-8 px-2 bg-blue border-b-5 border-red text-white">
                     <h1 className="text-base font-bold md:text-2xl">Guess a 5 letter word</h1>
                 </div>
                 <form onSubmit={handleSubmit} className="flex flex-col items-center w-full max-w-150 p-3 md:p-6 gap-6 bg-blue">
@@ -206,7 +203,7 @@ export default function App() {
                     <div className="grid gap-3 w-full">
                         <div className="grid gap-2 md:gap-3 z-50">{keyboardElements}</div>
                         <div className="border-b-4 border-red-900">
-                            <button type="submit" className="active:translate-y-1 text-xs md:text-base w-full py-3 p-2 bg-red text-white">
+                            <button type="submit" className="active:translate-y-1 transition-transform duration-50 text-xs md:text-base w-full py-3 p-2 bg-red text-white">
                                 {isGameOver ? "Play again" : "Guess"}
                             </button>
                         </div>
