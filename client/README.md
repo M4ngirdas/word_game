@@ -1,1 +1,0 @@
-# A Wordle inspired word game without a name yet
