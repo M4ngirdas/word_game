@@ -23,7 +23,7 @@ export default function App() {
     const [currentWord, setCurrentWord] = useState(words[Math.floor(Math.random() * words.length)])
     const [isGameOver, setIsGameOver] = useState(false)
     const [guess, setGuess] = useState(null)
-    const [screenStatus, setScreenStatus] = useState("game")
+    const [screenStatus, setScreenStatus] = useState("login")
     const [isLoading, setIsLoading] = useState(false)
 
     const inputRefs = useRef([])
