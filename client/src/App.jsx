@@ -10,10 +10,11 @@ import wordsData from "an-array-of-english-words"
 import winSfx from "./assets/audio/win.mp3"
 import loseSfx from "./assets/audio/lose.mp3"
 
+import Register from "./components/Register.jsx"
+import Login from "./components/Login.jsx"
+
 export default function App() {
 
-    const [playWinSfx] = useSound(winSfx, { volume: 0.1 })
-    const [playLoseSfx] = useSound(loseSfx, { volume: 0.1 })
     const [board, setBoard] = useState(inputsData)
     const [keyboard, setKeyboard] = useState(keyboardData)
     const [words, setWords] = useState(wordsData.filter(word => word.length === 5))
@@ -22,8 +23,13 @@ export default function App() {
     const [currentWord, setCurrentWord] = useState(words[Math.floor(Math.random() * words.length)])
     const [isGameOver, setIsGameOver] = useState(false)
     const [guess, setGuess] = useState(null)
+    const [screenStatus, setScreenStatus] = useState("game")
+    const [isLoading, setIsLoading] = useState(false)
 
     const inputRefs = useRef([])
+
+    const [playWinSfx] = useSound(winSfx, { volume: 0.1 })
+    const [playLoseSfx] = useSound(loseSfx, { volume: 0.1 })
 
     const isTouchScreen = window.matchMedia("(pointer: coarse)").matches
 
@@ -194,9 +200,9 @@ export default function App() {
         <>
             <main onClick={() => inputRefs.current[currentInput?.id]?.focus()} className="flex flex-col items-center justify-center min-h-dvh py-2 overflow-y-auto bg-vanilla">
                 <div className="flex justify-center w-full max-w-180 py-8 px-2 bg-blue border-b-5 border-red text-white">
-                    <h1 className="text-base font-bold md:text-2xl">Guess a 5 letter word</h1>
+                    <h1 className="text-base font-bold md:text-2xl">{screenStatus === "game" ? "Guess a 5 letter word" : screenStatus === "register" ? "Create your account" : "Welcome back"}</h1>
                 </div>
-                <form onSubmit={handleSubmit} className="flex flex-col items-center w-full max-w-150 p-3 md:p-6 gap-6 bg-blue">
+                {screenStatus === "game" ? <form onSubmit={handleSubmit} className="flex flex-col items-center w-full max-w-150 p-3 md:p-6 gap-6 bg-blue">
                     <div className="grid place-items-center gap-2 p-4 w-full bg-black">
                         <div className="grid gap-2">{inputElements}</div>
                     </div>
@@ -208,7 +214,9 @@ export default function App() {
                             </button>
                         </div>
                     </div>
-                </form>
+                </form> : null}
+                {screenStatus === "register" ? <Register isLoading={isLoading} setIsLoading={setIsLoading} keyboardElements={keyboardElements} /> : null}
+                {screenStatus === "login" ? <Login setIsLoading={setIsLoading} keyboardElements={keyboardElements} /> : null}
             </main>
             <Toaster />
         </>
